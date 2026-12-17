@@ -935,6 +935,11 @@ class RustdeskImpl {
     return Future(() => js.context.callMethod('getByName', ['api_server']));
   }
 
+  // FS Support (tickets, lot 4) : pas de capture locale dans la version web.
+  Future<String> mainFsCaptureScreen({dynamic hint}) {
+    return Future.value('');
+  }
+
   Future<void> mainPostRequest(
       {required String url,
       required String body,
