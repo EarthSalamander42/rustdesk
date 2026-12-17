@@ -27,6 +27,8 @@ jobs:
       upload-artifact: false
       build-scope: "fs-support-desktop"
       fs-only: "macos"
-      macos-x64: true
-      macos-arm64: false
+      # Branche fs/mac-tickets-poste : l'étape « Install build runtime » (brew install llvm) reste bloquée sur macos-15-intel ;
+      # contrôle de compilation sur Apple Silicon. À remettre avant fusion dans master.
+      macos-x64: false
+      macos-arm64: true
       fs-dmg-artifact: true
