@@ -1189,6 +1189,12 @@ pub fn main_get_api_server() -> String {
     get_api_server()
 }
 
+/// FS Support (lot 4 des tickets) : capture de l'écran principal pour un ticket, JPEG en base64 ; vide si impossible.
+/// Asynchrone (jamais sur le fil de l'interface) : la capture et la compression prennent quelques centaines de ms.
+pub fn main_fs_capture_screen() -> String {
+    crate::fs_capture::capture_ecran_base64()
+}
+
 pub fn main_deploy_device(token: String, id: String) -> String {
     #[cfg(target_os = "android")]
     {

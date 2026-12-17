@@ -38,6 +38,7 @@ import '../models/server_model.dart';
 import '../models/state_model.dart';
 import 'fs_mac_permissions.dart';
 import 'fs_onsite_request.dart';
+import 'fs_support_tickets.dart';
 import 'fs_palette_choice.dart';
 import 'fs_peer_row.dart';
 import 'fs_saas_devices.dart';
@@ -272,6 +273,8 @@ class _FsDesktopHomeState extends State<FsDesktopHome> {
             FsNavItem(key: 'fav', icon: Icons.star_outline_rounded, label: FsStrings.favorites, count: gFFI.favoritePeersModel.peers.length),
             if (!bind.isDisableAb()) const FsNavItem(key: 'ab', icon: Icons.contacts_rounded, label: FsStrings.addressBook),
             const FsNavItem(key: 'lan', icon: Icons.lan_rounded, label: FsStrings.discovered),
+            // Mes demandes (tickets du client depuis son poste, lot 4) : Windows et macOS.
+            if (fsSupportTicketsAvailable) const FsNavItem(key: 'demandes', icon: Icons.support_agent_rounded, label: FsStrings.supportNav),
             // Tickets FS : superadmins seulement (le SaaS refuse les autres de toute façon).
             if (gFFI.userModel.isAdmin.value) const FsNavItem(key: 'tickets', icon: Icons.confirmation_number_rounded, label: FsStrings.ticketsFs),
             const FsNavItem(key: 'soon-hist', icon: Icons.event_note_rounded, label: FsStrings.interventions, soon: true),
@@ -423,6 +426,8 @@ class _FsDesktopHomeState extends State<FsDesktopHome> {
             ]),
           ),
         );
+      case 'demandes':
+        return const FsSupportDemandesPage();
       case 'tickets':
         return Obx(() => gFFI.userModel.isAdmin.value
             ? const FsTicketsPage()
@@ -506,6 +511,7 @@ class _FsDesktopHomeState extends State<FsDesktopHome> {
       nav: _nav(),
       version: _version,
       extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!bind.isOutgoingOnly()) const FsSupportTicketCard(),
         if (!bind.isOutgoingOnly()) const FsOnsiteCard(),
         if (widget.warning != null) widget.warning!,
         if (widget.helpCards != null) widget.helpCards!,
