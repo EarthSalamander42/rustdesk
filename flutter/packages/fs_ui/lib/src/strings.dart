@@ -193,6 +193,39 @@ class FsStrings {
   static const String onsiteSent = 'Demande envoyée';
   static const String onsiteReasonMissing = 'Décrivez le besoin en quelques mots.';
 
+  // Tickets du client depuis son poste (lot 4 des tickets, 17/12/2026)
+  static const String supportNav = 'Mes demandes';
+  static const String supportCardTitle = 'Un problème sur ce poste ?';
+  static const String supportCardText = 'Ouvrez un ticket : FS Solutions le reçoit avec les infos du poste.';
+  static const String supportNew = 'Nouveau ticket';
+  static const String supportDialog = 'Nouveau ticket';
+  static const String supportTitle = 'Sujet';
+  static const String supportTitleHint = 'Ex. L’imprimante n’imprime plus';
+  static const String supportDescription = 'Ce qui se passe';
+  static const String supportDescriptionHint = 'Depuis quand, ce que vous avez essayé, le message affiché…';
+  static const String supportCompany = 'Entreprise concernée';
+  static const String supportCapture = 'Joindre cette capture de l’écran';
+  static const String supportCaptureNone = 'Capture de l’écran indisponible : le ticket partira sans.';
+  static const String supportContact = 'Vous n’êtes pas connecté : laissez un e-mail ou un téléphone pour qu’on vous réponde.';
+  static const String supportName = 'Votre nom';
+  static const String supportEmail = 'E-mail';
+  static const String supportPhone = 'Téléphone';
+  static const String supportNote = 'L’identifiant FS Support, le nom et le système de ce poste sont joints au ticket.';
+  static const String supportSend = 'Envoyer le ticket';
+  static const String supportSent = 'Ticket envoyé';
+  static const String supportOpen = 'Voir le ticket';
+  static const String supportTitleMissing = 'Donnez un sujet à votre demande.';
+  static const String supportDescriptionMissing = 'Décrivez le problème en quelques mots (10 caractères au moins).';
+  static const String supportContactMissing = 'Laissez une adresse e-mail ou un téléphone.';
+  static const String supportCompanyMissing = 'Choisissez l’entreprise concernée.';
+  static const String supportListSub = 'Vos tickets et leur état. Un clic ouvre le ticket dans le portail FS Solutions.';
+  static const String supportListEmpty = 'Aucune demande pour l’instant.';
+  static const String supportListEmptyText = 'Un problème sur ce poste ? Ouvrez un ticket, il apparaîtra ici.';
+  static const String supportLoginTitle = 'Connectez-vous pour suivre vos demandes.';
+  static const String supportLoginText =
+      'Avec votre compte FS Connect, vos tickets arrivent directement dans votre entreprise et vous suivez leur état ici. Sans compte, vous pouvez quand même ouvrir un ticket.';
+  static const String supportRefresh = 'Actualiser';
+
   // Vides
   static const String abTitle = 'Connectez-vous au serveur FS.';
   static const String abText =

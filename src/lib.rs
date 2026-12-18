@@ -46,6 +46,8 @@ pub use fs_support::apply_defaults as fs_support_apply_defaults;
 mod fs_enrolment;
 // FS Support : jeton du compte FS Connect et serveur de rendez-vous sans échange de clé (hbbs libre).
 mod fs_rendezvous;
+// FS Support : capture de l'écran principal jointe à un ticket (lot 4 des tickets, Windows et macOS).
+mod fs_capture;
 #[cfg(not(target_os = "ios"))]
 mod clipboard;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
