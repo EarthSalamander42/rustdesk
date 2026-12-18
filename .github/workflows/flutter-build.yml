@@ -278,11 +278,32 @@ jobs:
       - name: Replace engine with rustdesk custom flutter engine
         if: ${{ matrix.job.arch == 'x86_64' }}
         run: |
-          flutter doctor -v
-          flutter precache --windows
-          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
-          Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-          mv -Force windows-x64-release/*  C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+          # FS Support : les journaux de job ne sont pas lisibles sans compte GitHub ; en cas d'échec,
+          # la fin de la sortie de la commande fautive est publiée en annotations.
+          function Invoke-FsStep([string]$Title, [scriptblock]$Block) {
+            $lines = New-Object System.Collections.Generic.List[string]
+            $failed = $false
+            $global:LASTEXITCODE = 0
+            try {
+              & $Block 2>&1 | ForEach-Object { $l = "$_"; $lines.Add($l); Write-Host $l }
+            } catch {
+              $lines.Add("Exception : $_")
+              $failed = $true
+            }
+            if ($failed -or $LASTEXITCODE -ne 0) {
+              $lines | Where-Object { $_.Trim() } | Select-Object -Last 40 | ForEach-Object {
+                Write-Host ("::error title=${Title}::" + ($_ -replace '%', '%25' -replace "`r", '' -replace "`n", ' '))
+              }
+              Write-Host "::error title=${Title}::code de sortie $LASTEXITCODE"
+              exit 1
+            }
+          }
+          Invoke-FsStep "where flutter" { Get-Command flutter | Format-List Source, Version; Get-ChildItem C:/hostedtoolcache/windows/flutter -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName }
+          Invoke-FsStep "flutter doctor" { flutter doctor -v }
+          Invoke-FsStep "flutter precache" { flutter precache --windows }
+          Invoke-FsStep "engine download" { Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip }
+          Invoke-FsStep "engine unzip" { Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release }
+          Invoke-FsStep "engine replace" { Move-Item -Force windows-x64-release/* C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/ }
 
       - name: Patch flutter
         # x64 stays on Flutter 3.24.5, which needs the dropdown filter patch.
@@ -1013,8 +1034,19 @@ jobs:
           popd
 
       - name: Install build runtime
+        # FS Support : Homebrew ne fournit plus de paquets précompilés pour macOS Intel (sept. 2026) :
+        # `brew install llvm` y compilait LLVM depuis les sources et le job dépassait 6 h.
+        # Sur Intel, le clang de Xcode suffit et create-dmg (un script shell) vient de ses sources.
+        timeout-minutes: 30
         run: |
-          brew install llvm create-dmg
+          if [ "${{ matrix.job.arch }}" = "x86_64" ]; then
+            git clone --depth 1 --branch v1.2.2 https://github.com/create-dmg/create-dmg.git "$RUNNER_TEMP/create-dmg"
+            echo "$RUNNER_TEMP/create-dmg" >> "$GITHUB_PATH"
+            export PATH="$RUNNER_TEMP/create-dmg:$PATH"
+            create-dmg --version
+          else
+            brew install llvm create-dmg
+          fi
           # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
           if command -v pkg-config &>/dev/null; then
               echo "pkg-config is already installed"
@@ -1857,7 +1889,20 @@ jobs:
           # FS Support : les journaux de job ne sont pas lisibles sans compte GitHub ; en cas d'échec, les erreurs de
           # compilation (Kotlin « e: », Dart, Gradle « What went wrong ») sont publiées en annotations.
           set -o pipefail
-          if ! flutter build apk "--${{ env.reltype }}" --target-platform android-arm64,android-arm,android-x64${{ env.x86_target }} ${FLUTTER_VERSION_ARGS} 2>&1 | tee ../fs-flutter-build-apk.log; then
+          fs_build_apk() {
+            flutter build apk "--${{ env.reltype }}" --target-platform android-arm64,android-arm,android-x64${{ env.x86_target }} ${FLUTTER_VERSION_ARGS} 2>&1 | tee ../fs-flutter-build-apk.log
+          }
+          # FS Support : une dépendance Gradle introuvable (dépôt Maven indisponible un instant, ex. le 18/12/2026
+          # com.squareup:javawriter:2.5.0) ne doit pas coûter la version : une seconde tentative après une pause.
+          fs_rc=0
+          fs_build_apk || fs_rc=$?
+          if [[ $fs_rc -ne 0 ]] && grep -q "Could not resolve" ../fs-flutter-build-apk.log; then
+            echo "::warning title=flutter build apk::Dépendance Gradle introuvable, nouvelle tentative dans 60 s"
+            sleep 60
+            fs_rc=0
+            fs_build_apk || fs_rc=$?
+          fi
+          if [[ $fs_rc -ne 0 ]]; then
             { grep -E "^e: |: Error: |error:|What went wrong" -A3 ../fs-flutter-build-apk.log || true; } | grep -v '^--$' | head -n 40 | sed 's/%/%25/g' | while IFS= read -r l; do
               echo "::error title=flutter build apk::${l}"
             done

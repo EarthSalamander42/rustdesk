@@ -144,6 +144,19 @@ jobs:
           copy_first "fs-support-${VERSION}-macos-aarch64.pkg" "rustdesk-${VERSION}-*aarch64*.pkg"
           # Linux n'est plus distribué (06/10/2026) : ni .deb ni AppImage (l'ancienne AppImage était republiée sous le nouveau nom).
           copy_first "fs-support-${VERSION}-android-universal.apk" "rustdesk-${VERSION}-*universal*.apk"
+
+          # FS Support : le 18/12/2026, toutes les plateformes ont échoué et cette étape a quand même
+          # retiré les installeurs publiés, puis noté le commit comme livré (la nuit suivante sautait).
+          # Aucun installeur produit : on ne touche pas à la release.
+          INSTALLERS=(fs-support-${VERSION}-windows-x86_64.exe fs-support-${VERSION}-windows-x86_64.msi
+            fs-support-${VERSION}-macos-x86_64.dmg fs-support-${VERSION}-macos-aarch64.dmg
+            fs-support-${VERSION}-android-universal.apk)
+          MISSING=()
+          for f in "${INSTALLERS[@]}"; do [[ -f "$OUT_DIR/$f" ]] || MISSING+=("$f"); done
+          if [[ ${#MISSING[@]} -eq ${#INSTALLERS[@]} ]]; then
+            echo "::error title=FS Support nightly::Aucun installeur produit : release ${RELEASE_TAG} laissée intacte."
+            exit 1
+          fi
           # Installation macOS en une ligne (curl … | bash, sans quarantaine) : nom fixe, sans version, pour que
           # la commande donnée aux clients ne change jamais. Il commence par « fs-support- » : la boucle de
           # suppression ci-dessous retire l'ancien, l'envoi final republie celui-ci. L'API du site l'ignore
@@ -173,7 +186,12 @@ jobs:
           if find "$OUT_DIR" -maxdepth 1 -type f | grep -q .; then
             gh release upload "$RELEASE_TAG" "$OUT_DIR"/* --repo "$GITHUB_REPOSITORY" --clobber
             # Lu par check-fs-support-changes : pas de nouvelle version tant que ce commit ne change pas.
-            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes "fs-support-commit: $GITHUB_SHA (version $VERSION)"
+            # Plateforme manquante : on ne note pas le commit, pour que la nuit suivante reconstruise.
+            if [[ ${#MISSING[@]} -eq 0 ]]; then
+              gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes "fs-support-commit: $GITHUB_SHA (version $VERSION)"
+            else
+              echo "::warning title=FS Support nightly::Installeurs manquants : ${MISSING[*]}. Commit non noté, la nuit suivante reconstruira."
+            fi
           else
             echo "No normalized asset generated." >&2
             exit 1
