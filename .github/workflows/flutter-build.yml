@@ -240,6 +240,33 @@ jobs:
           flutter-version: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_WINDOWS_ARM_VERSION || env.FLUTTER_VERSION }}
           architecture: x64
 
+      - name: Check flutter install (FS Support)
+        # subosito v2.12.0 (épinglé, cf. ci-dessus) n'a pas de `set -e` : si l'extraction de l'archive échoue,
+        # l'étape réussit sans Flutter (18/12/2026 : « flutter » introuvable à l'étape suivante). On vérifie,
+        # on publie la cause en annotation et on réinstalle depuis la même archive officielle.
+        if: ${{ matrix.job.arch == 'x86_64' }}
+        run: |
+          $root = "${{ steps.flutter.outputs['CACHE-PATH'] }}"
+          if (-not (Test-Path "$root\bin\flutter.bat")) {
+            $name = "flutter_windows_${{ env.FLUTTER_VERSION }}-stable.zip"
+            $zip = Join-Path $env:RUNNER_TEMP $name
+            $size = if (Test-Path $zip) { (Get-Item $zip).Length } else { -1 }
+            $unzip = (Get-Command unzip -ErrorAction SilentlyContinue).Source
+            Write-Host "::warning title=Install flutter::Flutter absent de $root (archive $size octets, unzip : '$unzip'). Installation de secours."
+            if ($size -lt 100MB) {
+              Invoke-WebRequest -Uri "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/$name" -OutFile $zip
+            }
+            $tmp = Join-Path $env:RUNNER_TEMP "_fs_flutter"
+            Remove-Item -Recurse -Force $tmp, $root -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force $tmp | Out-Null
+            & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $tmp
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error title=Install flutter::extraction de $name impossible ($LASTEXITCODE)"; exit 1 }
+            New-Item -ItemType Directory -Force (Split-Path $root) | Out-Null
+            Move-Item "$tmp\flutter" $root
+          }
+          & "$root\bin\flutter.bat" --version
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error title=Install flutter::flutter --version a échoué ($LASTEXITCODE)"; exit 1 }
+
       - name: Force arm64 Dart SDK + engine
         # The x64 SDK subosito installs bundles an x64 Dart with a matching engine-dart-sdk.stamp,
         # so update_dart_sdk.ps1 short-circuits (stamp matches -> return) and keeps x64 Dart;
