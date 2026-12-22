@@ -283,6 +283,8 @@ class _FsCaptureFieldState extends State<FsCaptureField> {
     if (image != null) widget.onChanged(image);
   }
 
+  Widget _vignette(FsCaptureSource s, bool actif) => _Vignette(source: s, onTap: actif ? () => _prendre(s) : null);
+
   @override
   Widget build(BuildContext context) {
     final t = FsTokens.of(context);
@@ -342,12 +344,17 @@ class _FsCaptureFieldState extends State<FsCaptureField> {
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 270),
               child: SingleChildScrollView(
-                child: LayoutBuilder(builder: (context, c) {
-                  final largeur = ((c.maxWidth - 12) / 2).floorToDouble();
-                  return Wrap(spacing: 12, runSpacing: 12, children: [
-                    for (final s in _sources) SizedBox(width: largeur, child: _Vignette(source: s, onTap: actif ? () => _prendre(s) : null)),
-                  ]);
-                }),
+                // Pas de LayoutBuilder : interdit dans une AlertDialog, qui mesure les largeurs intrinsèques.
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < _sources.length; i += 2) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: _vignette(_sources[i], actif)),
+                      const SizedBox(width: 12),
+                      Expanded(child: i + 1 < _sources.length ? _vignette(_sources[i + 1], actif) : const SizedBox()),
+                    ]),
+                  ],
+                ]),
               ),
             ),
           ]),
