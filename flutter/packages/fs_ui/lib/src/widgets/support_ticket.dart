@@ -55,6 +55,10 @@ String fsSearchKey(String s) {
   return s.trim().toLowerCase().split('').map((c) => accents[c] ?? c).join();
 }
 
+// L'exemple est plus léger que la saisie : en gras, il passait pour un champ déjà rempli.
+TextStyle _styleSaisie(FsTokens t) => FsType.sans(14, FontWeight.w500, color: t.ink);
+TextStyle _styleAide(FsTokens t) => FsType.sans(14, FontWeight.w400, color: t.muted);
+
 /// Libellé au-dessus d'un champ.
 class FsLabeled extends StatelessWidget {
   const FsLabeled({super.key, required this.label, required this.child});
@@ -149,6 +153,7 @@ class _FsCompanyFieldState extends State<FsCompanyField> {
         controller: _texte,
         focusNode: _focus,
         enabled: widget.enabled,
+        style: _styleSaisie(t),
         onTap: _ouvrir,
         onChanged: _saisie,
         onEditingComplete: () {
@@ -156,6 +161,7 @@ class _FsCompanyFieldState extends State<FsCompanyField> {
         },
         decoration: InputDecoration(
           hintText: FsStrings.supportCompanyHint,
+          hintStyle: _styleAide(t),
           suffixIcon: TextFieldTapRegion(
             child: IconButton(
               tooltip: FsStrings.supportCompanyList,
@@ -342,7 +348,7 @@ class _FsCaptureFieldState extends State<FsCaptureField> {
             ]),
             const SizedBox(height: 8),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 270),
+              constraints: const BoxConstraints(maxHeight: 290),
               child: SingleChildScrollView(
                 // Pas de LayoutBuilder : interdit dans une AlertDialog, qui mesure les largeurs intrinsèques.
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -439,7 +445,8 @@ class _FsTicketFormState extends State<FsTicketForm> {
             maxLines: lignes == 1 ? 1 : lignes + 4,
             keyboardType: clavier,
             inputFormatters: [LengthLimitingTextInputFormatter(max)],
-            decoration: InputDecoration(hintText: aide),
+            style: _styleSaisie(t),
+            decoration: InputDecoration(hintText: aide, hintStyle: _styleAide(t)),
           ),
         );
 
