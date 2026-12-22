@@ -5,7 +5,8 @@
 //     NON connecté peut aussi en ouvrir un : il laisse un e-mail ou un téléphone, et le ticket arrive « À trier » chez
 //     FS Solutions, avec l'ID du poste ;
 //   - une capture de l'écran est PROPOSÉE : elle est prise avant l'ouverture du formulaire, le client la voit en vignette,
-//     peut la retirer ou la remplacer par un écran ou une fenêtre de son choix (22/12/2026) ; l'ID FS Support, le nom et le système du poste sont toujours joints ;
+//     peut la retirer ou la remplacer par un écran ou une fenêtre de son choix (22/12/2026) ;
+//     l'ID FS Support, le nom et le système du poste sont toujours joints ;
 //   - Windows et macOS seulement (Android plus tard) ;
 //   - « Mes demandes » : la liste et l'état des tickets ; un clic ouvre le ticket dans le portail web (fil, réponses).
 // Appels (rd.fs-solutions.fr/api/<x> → SaaS /fss/api/<x>) :

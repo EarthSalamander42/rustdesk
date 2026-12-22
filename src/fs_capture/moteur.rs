@@ -1,5 +1,6 @@
 // Moteur de capture d'un écran ou d'une fenêtre (Windows : GDI ; macOS : CoreGraphics), sans dépendance à l'appli.
 use image::{codecs::jpeg::JpegEncoder, imageops, RgbImage};
+use std::time::{Duration, Instant};
 
 /// Assez grand pour garder lisible le texte d'un écran très large (5120 × 1440).
 const COTE_MAX: u32 = 5120;
@@ -8,6 +9,8 @@ const QUALITE_JPEG: u8 = 80;
 const OCTETS_MAX: usize = 4 * 1024 * 1024;
 const VIGNETTE: (u32, u32) = (320, 200);
 const FENETRES_MAX: usize = 40;
+/// Des applications lentes à se dessiner ne doivent pas bloquer le choix : on propose ce qui est déjà prêt.
+const DELAI_MAX: Duration = Duration::from_secs(6);
 /// En dessous, ce n'est pas une fenêtre utile (outils flottants, fenêtres techniques).
 const COTE_MIN: u32 = 80;
 
@@ -22,6 +25,7 @@ pub struct Source {
 
 /// Les écrans (le principal d'abord), puis les fenêtres visibles, de la plus récente à la plus ancienne.
 pub fn sources() -> Vec<Source> {
+    let debut = Instant::now();
     let mut liste = Vec::new();
     for (i, e) in sys::ecrans().into_iter().enumerate() {
         if let Ok(img) = sys::capture_ecran(&e) {
@@ -30,6 +34,9 @@ pub fn sources() -> Vec<Source> {
         }
     }
     for (id, nom) in sys::fenetres().into_iter().take(FENETRES_MAX) {
+        if debut.elapsed() > DELAI_MAX {
+            break;
+        }
         // Une fenêtre qui refuse la capture (programme lancé en administrateur…) n'est pas proposée.
         if let Ok(img) = sys::capture_fenetre(id) {
             if img.width() >= COTE_MIN && img.height() >= COTE_MIN {
