@@ -22,4 +22,5 @@ export 'src/widgets/palette.dart';
 export 'src/widgets/primitives.dart';
 export 'src/widgets/rail.dart';
 export 'src/widgets/session.dart';
+export 'src/widgets/support_ticket.dart';
 export 'src/widgets/sync.dart';

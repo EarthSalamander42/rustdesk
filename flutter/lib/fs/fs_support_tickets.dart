@@ -4,8 +4,8 @@
 //   - un client CONNECTÉ (FS Connect) qui a l'accès Support ouvre un ticket directement dans son entreprise ; un client
 //     NON connecté peut aussi en ouvrir un : il laisse un e-mail ou un téléphone, et le ticket arrive « À trier » chez
 //     FS Solutions, avec l'ID du poste ;
-//   - une capture de l'écran est PROPOSÉE (case cochée) : elle est prise avant l'ouverture du formulaire, le client la voit
-//     en vignette et peut la retirer ; l'ID FS Support, le nom et le système du poste sont toujours joints ;
+//   - une capture de l'écran est PROPOSÉE : elle est prise avant l'ouverture du formulaire, le client la voit en vignette,
+//     peut la retirer ou la remplacer par un écran ou une fenêtre de son choix (22/12/2026) ; l'ID FS Support, le nom et le système du poste sont toujours joints ;
 //   - Windows et macOS seulement (Android plus tard) ;
 //   - « Mes demandes » : la liste et l'état des tickets ; un clic ouvre le ticket dans le portail web (fil, réponses).
 // Appels (rd.fs-solutions.fr/api/<x> → SaaS /fss/api/<x>) :
@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:fs_ui/fs_ui.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../common.dart';
 import '../common/widgets/login.dart';
@@ -104,15 +105,44 @@ class FsSupportTicketCard extends StatelessWidget {
   }
 }
 
+Uint8List? _fsImage(String base64) {
+  try {
+    return base64.isEmpty ? null : base64Decode(base64);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<List<FsCaptureSource>> _fsSources() async {
+  final liste = jsonDecode(await bind.mainFsCaptureSources()) as List;
+  return [
+    for (final s in liste.whereType<Map<String, dynamic>>())
+      if (_fsImage('${s['vignette'] ?? ''}') case final Uint8List vignette)
+        FsCaptureSource(id: '${s['id']}', screen: s['type'] == 'ecran', name: '${s['nom']}', thumbnail: vignette),
+  ];
+}
+
+/// Capture un écran ou une fenêtre. Pour un écran, FS Support se réduit le temps de la prise : il cacherait le problème.
+Future<Uint8List?> _fsCapturer(FsCaptureSource source) async {
+  if (!source.screen) return _fsImage(await bind.mainFsCaptureSource(id: source.id));
+  await windowManager.minimize();
+  try {
+    await Future.delayed(const Duration(milliseconds: 500)); // fin de l'animation de réduction
+    return _fsImage(await bind.mainFsCaptureSource(id: source.id));
+  } finally {
+    await windowManager.restore();
+    await windowManager.focus();
+  }
+}
+
 /// Formulaire « Nouveau ticket ». La capture est prise AVANT l'ouverture (le formulaire n'y figure pas), en même temps
 /// que le contexte (connecté ou non, entreprises). [onSent] est appelé après un envoi réussi (rafraîchir la liste).
 Future<void> fsSupportNewTicketDialog({VoidCallback? onSent}) async {
   final attente = BotToast.showLoading();
-  String captureB64 = '';
   Uint8List? capture;
   var connecte = false;
   var jetonValide = true;
-  List<Map<String, dynamic>> entreprises = [];
+  List<FsTicketCompany> entreprises = [];
   try {
     final resultats = await Future.wait([
       bind.mainFsCaptureScreen().catchError((_) => ''),
@@ -124,14 +154,7 @@ Future<void> fsSupportNewTicketDialog({VoidCallback? onSent}) async {
         }
       }(),
     ]);
-    captureB64 = (resultats[0] as String?) ?? '';
-    if (captureB64.isNotEmpty) {
-      try {
-        capture = base64Decode(captureB64);
-      } catch (_) {
-        captureB64 = '';
-      }
-    }
+    capture = _fsImage((resultats[0] as String?) ?? '');
     final resp = resultats[1];
     if (resp != null) {
       final code = (resp as dynamic).statusCode as int;
@@ -139,19 +162,18 @@ Future<void> fsSupportNewTicketDialog({VoidCallback? onSent}) async {
       // Jeton refusé (session expirée) : le ticket part en anonyme, et on le dit.
       if (code == 401) jetonValide = false;
       connecte = code == 200 && corps['connecte'] == true;
-      entreprises = (corps['entreprises'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+      entreprises = [
+        for (final e in (corps['entreprises'] as List? ?? []).whereType<Map<String, dynamic>>())
+          if (e['id'] is int) FsTicketCompany(e['id'] as int, '${e['nom'] ?? ''}'),
+      ];
     }
   } finally {
     attente();
   }
 
-  final titre = TextEditingController();
-  final description = TextEditingController();
-  final nom = TextEditingController();
-  final email = TextEditingController();
-  final telephone = TextEditingController();
-  int? entreprise = entreprises.length == 1 ? entreprises.first['id'] as int? : null;
-  var joindre = capture != null;
+  final saisie = FsTicketDraft()
+    ..companyId = entreprises.length == 1 ? entreprises.first.id : null
+    ..capture = capture;
   var envoi = false;
   String? erreur;
   String? reference;
@@ -167,13 +189,13 @@ Future<void> fsSupportNewTicketDialog({VoidCallback? onSent}) async {
         return;
       }
       String? manque;
-      if (titre.text.trim().length < 3) {
+      if (saisie.title.text.trim().length < 3) {
         manque = FsStrings.supportTitleMissing;
-      } else if (description.text.trim().length < 10) {
+      } else if (saisie.description.text.trim().length < 10) {
         manque = FsStrings.supportDescriptionMissing;
-      } else if (connecte && entreprises.length > 1 && entreprise == null) {
+      } else if (connecte && entreprises.length > 1 && saisie.companyId == null) {
         manque = FsStrings.supportCompanyMissing;
-      } else if (anonyme && email.text.trim().isEmpty && telephone.text.trim().isEmpty) {
+      } else if (anonyme && saisie.email.text.trim().isEmpty && saisie.phone.text.trim().isEmpty) {
         manque = FsStrings.supportContactMissing;
       }
       if (manque != null) {
@@ -191,13 +213,13 @@ Future<void> fsSupportNewTicketDialog({VoidCallback? onSent}) async {
           'version': await bind.mainGetVersion(),
           'os': _fsSysteme(),
           'hostname': _fsNomPoste(),
-          'titre': titre.text.trim(),
-          'description': description.text.trim(),
-          if (entreprise != null) 'entrepriseId': entreprise,
-          if (anonyme) 'nom': nom.text.trim(),
-          if (anonyme) 'email': email.text.trim(),
-          if (anonyme) 'telephone': telephone.text.trim(),
-          if (joindre && captureB64.isNotEmpty) 'capture': {'nom': 'capture.jpg', 'base64': captureB64},
+          'titre': saisie.title.text.trim(),
+          'description': saisie.description.text.trim(),
+          if (saisie.companyId != null) 'entrepriseId': saisie.companyId,
+          if (anonyme) 'nom': saisie.name.text.trim(),
+          if (anonyme) 'email': saisie.email.text.trim(),
+          if (anonyme) 'telephone': saisie.phone.text.trim(),
+          if (saisie.capture != null) 'capture': {'nom': 'capture.jpg', 'base64': base64Encode(saisie.capture!)},
         });
         final resp = await http.post(await _fsUri('support/tickets'), headers: _fsEntetes(avecJeton: jetonValide), body: corps);
         final d = _fsCorps(resp);
@@ -219,75 +241,21 @@ Future<void> fsSupportNewTicketDialog({VoidCallback? onSent}) async {
       }
     }
 
-    InputDecoration champ(String libelle, {String? aide}) => InputDecoration(labelText: libelle, hintText: aide, counterText: '');
-    final discret = TextStyle(fontSize: 12, color: Theme.of(context).hintColor);
-
     final contenu = reference != null
         ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(FsStrings.supportSent, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(reference!),
           ])
-        : SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (!jetonValide) Text('Session FS Support expirée : le ticket partira sans votre compte.', style: discret).marginOnly(bottom: 8),
-              if (connecte && entreprises.length > 1)
-                DropdownButtonFormField<int>(
-                  value: entreprise,
-                  decoration: champ(FsStrings.supportCompany),
-                  items: [
-                    for (final e in entreprises)
-                      DropdownMenuItem<int>(value: e['id'] as int?, child: Text((e['nom'] ?? '').toString(), overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: envoi ? null : (v) => setState(() => entreprise = v),
-                ),
-              TextField(controller: titre, autofocus: true, maxLength: 180, decoration: champ(FsStrings.supportTitle, aide: FsStrings.supportTitleHint)),
-              TextField(
-                controller: description,
-                minLines: 3,
-                maxLines: 6,
-                maxLength: 4000,
-                decoration: champ(FsStrings.supportDescription, aide: FsStrings.supportDescriptionHint),
-              ),
-              if (anonyme) ...[
-                const SizedBox(height: 4),
-                Text(FsStrings.supportContact, style: discret),
-                TextField(controller: nom, maxLength: 120, decoration: champ(FsStrings.supportName)),
-                Row(children: [
-                  Expanded(child: TextField(controller: email, maxLength: 254, keyboardType: TextInputType.emailAddress, decoration: champ(FsStrings.supportEmail))),
-                  const SizedBox(width: 12),
-                  Expanded(child: TextField(controller: telephone, maxLength: 30, keyboardType: TextInputType.phone, decoration: champ(FsStrings.supportPhone))),
-                ]),
-              ],
-              const SizedBox(height: 8),
-              if (capture != null) ...[
-                CheckboxListTile(
-                  value: joindre,
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text(FsStrings.supportCapture),
-                  onChanged: envoi ? null : (v) => setState(() => joindre = v ?? false),
-                ),
-                AnimatedOpacity(
-                  opacity: joindre ? 1 : 0.35,
-                  duration: const Duration(milliseconds: 150),
-                  child: Container(
-                    height: 150,
-                    alignment: Alignment.centerLeft,
-                    child: Image.memory(capture!, fit: BoxFit.contain, gaplessPlayback: true),
-                  ),
-                ),
-              ] else
-                Text(FsStrings.supportCaptureNone, style: discret),
-              const SizedBox(height: 8),
-              Text(FsStrings.supportNote, style: discret),
-              if (erreur != null) ...[
-                const SizedBox(height: 8),
-                Text(erreur!, style: const TextStyle(color: Colors.red)),
-              ],
-              if (envoi) const LinearProgressIndicator().marginOnly(top: 8),
-            ]),
+        : FsTicketForm(
+            draft: saisie,
+            companies: connecte ? entreprises : const [],
+            anonymous: anonyme,
+            loadSources: _fsSources,
+            takeCapture: _fsCapturer,
+            notice: jetonValide ? null : 'Session FS Support expirée : le ticket partira sans votre compte.',
+            error: erreur,
+            sending: envoi,
           );
 
     return CustomAlertDialog(
@@ -296,7 +264,8 @@ Future<void> fsSupportNewTicketDialog({VoidCallback? onSent}) async {
         const SizedBox(width: 10),
         const Text(FsStrings.supportDialog),
       ]),
-      content: SizedBox(width: 500, child: contenu),
+      contentBoxConstraints: const BoxConstraints(maxWidth: 560),
+      content: SizedBox(width: 560, child: contenu),
       actions: reference != null
           ? [
               if (lien != null)
