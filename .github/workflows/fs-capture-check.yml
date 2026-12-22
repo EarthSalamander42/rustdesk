@@ -1,0 +1,57 @@
+# FS Support : teste seul le moteur de capture des tickets (src/fs_capture/moteur.rs), avec une vraie capture d'écran
+# sur un runner Windows et un runner macOS. Quelques minutes, sans construire toute l'appli ; rien n'est publié.
+name: FS capture check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "fs/**"
+    paths:
+      - "src/fs_capture/**"
+      - ".github/workflows/fs-capture-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      # Mêmes versions que Cargo.toml de l'appli.
+      - name: Test du moteur
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/moteur/src"
+          cp src/fs_capture/moteur.rs "$RUNNER_TEMP/moteur/src/lib.rs"
+          cd "$RUNNER_TEMP/moteur"
+          cat > Cargo.toml <<'FIN'
+          [package]
+          name = "moteur"
+          version = "0.0.0"
+          edition = "2021"
+          [dependencies]
+          image = "0.24"
+          [target.'cfg(target_os = "windows")'.dependencies]
+          winapi = { version = "0.3", features = ["winuser", "dwmapi", "processthreadsapi", "wingdi"] }
+          [target.'cfg(target_os = "macos")'.dependencies]
+          core-foundation = "0.9"
+          core-graphics = "0.22"
+          FIN
+          if cargo test -- --nocapture > sortie.txt 2>&1; then
+            cat sortie.txt
+            echo "::notice title=Capture (${{ matrix.os }})::$(grep -E '^(ecran|fenetre):|test result' sortie.txt | head -n 15 | awk '{printf "%s%%0A", $0}')"
+            exit 0
+          fi
+          cat sortie.txt
+          echo "::error title=Capture (${{ matrix.os }})::$(grep -E '^error|-->|panicked|FAILED|assert' sortie.txt | head -n 40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          exit 1

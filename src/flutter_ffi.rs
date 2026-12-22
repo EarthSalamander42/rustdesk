@@ -1192,7 +1192,17 @@ pub fn main_get_api_server() -> String {
 /// FS Support (lot 4 des tickets) : capture de l'écran principal pour un ticket, JPEG en base64 ; vide si impossible.
 /// Asynchrone (jamais sur le fil de l'interface) : la capture et la compression prennent quelques centaines de ms.
 pub fn main_fs_capture_screen() -> String {
-    crate::fs_capture::capture_ecran_base64()
+    crate::fs_capture::capture_base64("")
+}
+
+/// FS Support : écrans et fenêtres que l'on peut joindre à un ticket, avec leur vignette (JSON).
+pub fn main_fs_capture_sources() -> String {
+    crate::fs_capture::sources_json()
+}
+
+/// FS Support : capture de la source choisie, JPEG en base64 ; vide si impossible.
+pub fn main_fs_capture_source(id: String) -> String {
+    crate::fs_capture::capture_base64(&id)
 }
 
 pub fn main_deploy_device(token: String, id: String) -> String {

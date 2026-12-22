@@ -940,6 +940,14 @@ class RustdeskImpl {
     return Future.value('');
   }
 
+  Future<String> mainFsCaptureSources({dynamic hint}) {
+    return Future.value('[]');
+  }
+
+  Future<String> mainFsCaptureSource({required String id, dynamic hint}) {
+    return Future.value('');
+  }
+
   Future<void> mainPostRequest(
       {required String url,
       required String body,
